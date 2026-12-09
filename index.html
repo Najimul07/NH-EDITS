@@ -233,16 +233,24 @@ header{box-shadow:0 10px 35px #0007}
      :'The enquiry service returned an invalid response. Please try again later or contact us by email.');
    }
    if(!response.ok||data.ok!==true){
-    throw new Error(data.error||`Could not submit your enquiry (HTTP ${response.status}). Please try again.`);
+    const apiError = data && (data.error || data.message);
+    const readableError = typeof apiError === 'string' ? apiError
+     : apiError && typeof apiError === 'object' ? (apiError.message || JSON.stringify(apiError))
+     : `Could not submit your enquiry (HTTP ${response.status}). Please try again.`;
+    throw new Error(readableError);
    }
    status.textContent='Thanks! Your enquiry has been received.';
    status.style.color='#83e0a1';
    form.reset();
   }catch(err){
    status.style.color='#ff858a';
+   const message = err && typeof err.message === 'string' ? err.message
+    : typeof err === 'string' ? err
+    : err && typeof err === 'object' ? (err.error || err.message || JSON.stringify(err))
+    : 'Something went wrong. Please try again.';
    status.textContent=err instanceof TypeError
     ?'Cannot connect to the enquiry service. Please try again later or contact us by email.'
-    :(err.message||'Something went wrong. Please try again.');
+    :String(message).replace(/^\[object Object\]$/,'Something went wrong. Please try again.');
   }finally{btn.disabled=false;btn.textContent='Send Enquiry ↗';}
  });
 })();
