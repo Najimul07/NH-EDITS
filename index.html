@@ -198,8 +198,54 @@ header{box-shadow:0 10px 35px #0007}
 </aside><div class="toast" id="toast">Website details saved.</div>
 
 <script>
-// Enquiry form uses the companion Python Flask API. It never pretends to send when the API is offline.
-(()=>{const form=document.getElementById('interestForm');if(!form)return;form.addEventListener('submit',async(e)=>{e.preventDefault();const status=document.getElementById('interestStatus'),btn=document.getElementById('interestSubmit');const interests=[...form.querySelectorAll('input[name="interests"]:checked')].map(x=>x.value);if(!interests.length){status.textContent='Please select at least one interest.';return;}const payload={name:document.getElementById('leadName').value.trim(),email:document.getElementById('leadEmail').value.trim(),phone:document.getElementById('leadPhone').value.trim(),country:document.getElementById('leadCountry').value.trim(),interests,message:document.getElementById('leadMessage').value.trim(),website:document.getElementById('companySite').value};btn.disabled=true;btn.textContent='Sending…';status.textContent='';try{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw new Error(data.error||'Could not submit your enquiry.');status.textContent='Thanks! Your enquiry has been received.';status.style.color='#83e0a1';form.reset();}catch(err){status.style.color='#ff858a';status.textContent=err.message.includes('Failed to fetch')?'The enquiry service is not connected. Start the Python server (see README) and try again.':err.message;}finally{btn.disabled=false;btn.textContent='Send Enquiry ↗';}});})();
+// Submit to the Vercel serverless endpoint. Parse defensively so HTML error pages never cause a JSON parsing crash.
+(()=>{
+ const form=document.getElementById('interestForm');
+ if(!form)return;
+ form.addEventListener('submit',async(e)=>{
+  e.preventDefault();
+  const status=document.getElementById('interestStatus');
+  const btn=document.getElementById('interestSubmit');
+  const interests=[...form.querySelectorAll('input[name="interests"]:checked')].map(x=>x.value);
+  if(!interests.length){status.textContent='Please select at least one interest.';status.style.color='#ff858a';return;}
+  const payload={
+   name:document.getElementById('leadName').value.trim(),
+   email:document.getElementById('leadEmail').value.trim(),
+   phone:document.getElementById('leadPhone').value.trim(),
+   country:document.getElementById('leadCountry').value.trim(),
+   interests,
+   message:document.getElementById('leadMessage').value.trim(),
+   website:document.getElementById('companySite').value
+  };
+  btn.disabled=true;btn.textContent='Sending…';status.textContent='';status.style.color='#ff858a';
+  try{
+   const response=await fetch('/api/contact',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/json'},
+    credentials:'same-origin',
+    body:JSON.stringify(payload)
+   });
+   const raw=await response.text();
+   let data;
+   try{data=JSON.parse(raw);}catch(_parseError){
+    throw new Error(response.status===404
+     ?'The enquiry API is missing. Please contact the website owner or try again after deployment.'
+     :'The enquiry service returned an invalid response. Please try again later or contact us by email.');
+   }
+   if(!response.ok||data.ok!==true){
+    throw new Error(data.error||`Could not submit your enquiry (HTTP ${response.status}). Please try again.`);
+   }
+   status.textContent='Thanks! Your enquiry has been received.';
+   status.style.color='#83e0a1';
+   form.reset();
+  }catch(err){
+   status.style.color='#ff858a';
+   status.textContent=err instanceof TypeError
+    ?'Cannot connect to the enquiry service. Please try again later or contact us by email.'
+    :(err.message||'Something went wrong. Please try again.');
+  }finally{btn.disabled=false;btn.textContent='Send Enquiry ↗';}
+ });
+})();
 </script>
 
 <script>

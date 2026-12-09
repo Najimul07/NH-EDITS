@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from flask import Flask, abort, jsonify, request, send_file
-from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 BASE = Path(__file__).resolve().parent
 DATA_DIR = BASE / "data"
@@ -185,9 +185,16 @@ def too_large(_error):
     return jsonify(error="Request is too large."), 413
 
 
-@app.errorhandler(404)
-def not_found(_error):
-    return jsonify(error="Not found."), 404
+@app.errorhandler(HTTPException)
+def handle_http_error(error: HTTPException):
+    # Keep API/server errors JSON so the browser never receives Flask's HTML error page.
+    return jsonify(error=error.description or "Request failed."), error.code or 500
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error: Exception):
+    app.logger.exception("Unexpected application error")
+    return jsonify(error="The server could not process this request. Please try again later."), 500
 
 
 if __name__ == "__main__":
